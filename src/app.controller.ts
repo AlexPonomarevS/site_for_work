@@ -20,11 +20,12 @@ export class AppController {
     };
   }
 
-  @Get('/trainer')
-  @Render('trainer')
-  getTrainerPage(@Req() req: Request) {
-    return { title: 'Trainer', pageType: 'trainer', user: req.user };
-  }
+  // 05.1: Trainer temporarily disabled.
+  // @Get('/trainer')
+  // @Render('trainer')
+  // getTrainerPage(@Req() req: Request) {
+  //   return { title: 'Trainer', pageType: 'trainer', user: req.user };
+  // }
 
   @Get('/techsupport')
   @Render('techsupport')
@@ -115,17 +116,18 @@ export class AppController {
     return { title: 'Application', pageType: 'application', user: req.user };
   }
 
-  @Get('/mytrainer')
-  @Render('mytrainer')
-  getMytrainerPage(@Req() req: Request) {
-    return { title: 'Mytrainer', pageType: 'mytrainer', user: req.user };
-  }
+  // 05.1: Trainer temporarily disabled.
+  // @Get('/mytrainer')
+  // @Render('mytrainer')
+  // getMytrainerPage(@Req() req: Request) {
+  //   return { title: 'Mytrainer', pageType: 'mytrainer', user: req.user };
+  // }
 
-  @Get('/admintrainer')
-  @Render('admintrainer')
-  getAdmintrainerPage(@Req() req: Request) {
-    return { title: 'Admintrainer', pageType: 'admintrainer', user: req.user };
-  }
+  // @Get('/admintrainer')
+  // @Render('admintrainer')
+  // getAdmintrainerPage(@Req() req: Request) {
+  //   return { title: 'Admintrainer', pageType: 'admintrainer', user: req.user };
+  // }
 
   @Get('/registration')
   @Render('registration')

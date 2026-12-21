@@ -5,7 +5,8 @@ import { ApplicationModule } from './application/application.module';
 import { ApplicationController } from './application/application.controller';
 import { ApplicationService } from './application/application.service';
 import { PrismaService } from './prisma/prisma.service';
-import { TrainerModule } from './trainer/trainer.module';
+// 05.1: Trainer temporarily disabled.
+// import { TrainerModule } from './trainer/trainer.module';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
 import { EmailModule } from './email/email.module';
@@ -14,7 +15,7 @@ import { EmailModule } from './email/email.module';
   controllers: [AppController, ApplicationController],
   imports: [
     ApplicationModule,
-    TrainerModule,
+    // TrainerModule,
     UserModule,
     AuthModule,
     EmailModule,
