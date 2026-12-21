@@ -41,7 +41,7 @@
     display: block;
   }
 
-  input[type="text"],
+  input[type="email"],
   input[type="password"] {
     width: 100%;
     padding: 10px;
@@ -79,8 +79,8 @@
   <form action="/auth/login" method="POST">
     <div>
       <label>
-        Логин:
-        <input type="text" name="username" placeholder="Введите логин" required>
+        Email:
+        <input type="email" name="email" autocomplete="username" required>
       </label>
     </div>
     <div>

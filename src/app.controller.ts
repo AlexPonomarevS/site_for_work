@@ -129,12 +129,6 @@ export class AppController {
   //   return { title: 'Admintrainer', pageType: 'admintrainer', user: req.user };
   // }
 
-  @Get('/registration')
-  @Render('registration')
-  getRegistrationPage(@Req() req: Request) {
-    return { title: 'Registration', pageType: 'registration', user: req.user };
-  }
-
   @Get('/sections')
   @Render('sections')
   getSectionsPage(@Req() req: Request) {
