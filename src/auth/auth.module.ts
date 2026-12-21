@@ -1,4 +1,4 @@
-// src/auth/auth.module.ts
+import { AuthApiController } from './auth-api.controller';
 import { forwardRef, Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
 import { AuthService } from './auth.service';
@@ -14,7 +14,7 @@ import { UserModule } from '../user/user.module';
     PassportModule.register({ session: true }),
   ],
   providers: [AuthService, LocalStrategy, SessionSerializer],
-  controllers: [AuthController],
+  controllers: [AuthController, AuthApiController],
   exports: [AuthService],
 })
 export class AuthModule {}

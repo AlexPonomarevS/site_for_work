@@ -1,49 +1,43 @@
-// src/auth/auth.controller.ts
-import { Controller, Post, Request, UseGuards, Res, Req } from '@nestjs/common';
+﻿import { Controller, Post, UseGuards, Res, Req } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { AuthService } from './auth.service';
 import { Response } from 'express';
+import {
+  AuthenticatedUser,
+  fixExpiry,
+  SESSION_COOKIE,
+  SessionRequest,
+} from './session';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
-
   @UseGuards(AuthGuard('local'))
   @Post('login')
-  login(@Request() req, @Res() res: Response) {
-    req.logIn(req.user, (err) => {
-      if (err) {
-        console.error('Ошибка логина:', err);
-        return res.status(500).json({ error: 'Ошибка логина' });
-      }
-      req.session.userId = req.user.id;
-      return res.redirect('/application');
+  async login(
+    @Req() req: SessionRequest & { user: AuthenticatedUser },
+    @Res() res: Response,
+  ) {
+    await new Promise<void>((resolve, reject) => {
+      req.logIn(req.user, (error) => (error ? reject(error) : resolve()));
     });
+    // Passport regenerates the session on login.
+    fixExpiry(req);
+    res.redirect('/application');
   }
 
   @Post('logout')
-  logout(@Req() req: any, @Res() res: Response) {
-    // Если session не определена, просто перенаправляем пользователя
-    if (!req.session) {
-      return res.redirect('/authorization');
-    }
-
-    // Вызываем logout у Passport
-    req.logout((err: any) => {
-      if (err) {
-        console.error('Ошибка logout:', err);
-        return res.status(500).json({ error: 'Ошибка при выходе' });
-      }
-      // Разрушаем сессию, если она существует
-      req.session.destroy((err: any) => {
-        if (err) {
-          console.error('Ошибка уничтожения сессии:', err);
-          return res.status(500).json({ error: 'Ошибка уничтожения сессии' });
-        }
-        // Явно очищаем cookie
-        res.clearCookie('connect.sid'); // Проверьте, что имя cookie совпадает с настройками express-session
-        return res.redirect('/authorization');
-      });
+  async logout(@Req() req: SessionRequest, @Res() res: Response) {
+    await new Promise<void>((resolve, reject) => {
+      req.logout((error) => (error ? reject(error) : resolve()));
     });
+    await new Promise<void>((resolve, reject) => {
+      req.session.destroy((error) => (error ? reject(error) : resolve()));
+    });
+    res.clearCookie(SESSION_COOKIE, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: req.secure,
+    });
+    res.redirect('/authorization');
   }
 }

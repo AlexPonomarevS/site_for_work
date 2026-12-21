@@ -239,7 +239,7 @@ PostgreSQL 17.12 установлен в профиле Windows в `%LOCALAPPDAT
 | Разработка | site_for_work | site_for_work_local | DATABASE_URL |
 | Изолированные проверки | site_for_work_test | site_for_work_test | TEST_DATABASE_URL |
 
-Обе базы используют схему public и роль site_for_work без прав суперпользователя. Prisma читает DATABASE_URL. Для тестов явно передавать тестовый URL процессу и проверять current_database() до записи. Наличие TEST_DATABASE_URL само по себе базу не переключает. В WebStorm открыть Database, выбрать подключение и обновить public. Старое nestdb@localhost для блока 07 не использовать.
+Обе базы используют схему public и роль site_for_work без прав суперпользователя. Prisma читает DATABASE_URL. Для тестов явно передавать тестовый URL процессу и проверять current_database() до записи. Наличие TEST_DATABASE_URL само по себе базу не переключает. В WebStorm открыть Database, выбрать подключение и обновить public. Старое nestdb@localhost не использовать.
 
 [Схема Prisma](../prisma/schema.prisma) и [начальная миграция](../prisma/migrations/20261221000000_init/migration.sql) применены к обеим новым базам. На конец 06 все шесть прикладных таблиц пусты. В _prisma_migrations по одной записи.
 
@@ -248,28 +248,20 @@ PostgreSQL 17.12 установлен в профиле Windows в `%LOCALAPPDAT
 - Note связан с Application. Имена в Application.username, assignedTo и Note.createdBy пока остаются строками. Связи с пользователями и организациями предстоит спроектировать в 12. StatusApplication и Section сохранены.
 - Question сохранена. Тренажёр отключён.
 
-## 9. Существующая реализация аутентификации
+## 9. Сессионная аутентификация · блок 07
 
-В проекте используются:
+Форма отправляет Email и пароль на POST /auth/login. Passport Local вызывает AuthService. UserService нормализует Email и выбирает только ACTIVE с активной организацией либо без организации. После bcrypt.compare хеш исключается из профиля.
 
-- Passport.
-- Passport Local Strategy.
-- Express Session.
-- SessionSerializer.
-- AuthenticatedGuard.
-- bcrypt.
+[SessionSerializer](../src/auth/session.serializer.ts) сохраняет id, sessionVersion и loginAt. При восстановлении он проверяет срок и версию, повторно получает профиль и роли через UserService. Контроллеры используют req.user. Дублирующий req.session.userId и пакеты JWT удалены.
 
-Также в зависимостях присутствуют:
+[Настройки сессий](../src/auth/session.ts) требуют SESSION_SECRET. MemoryStore теряет сессии при перезапуске. Cookie connect.sid действует 12 часов от входа без продления, с HttpOnly, SameSite=Lax и Secure при HTTPS. POST /auth/logout завершает текущую сессию и очищает Cookie.
 
-- @nestjs/jwt.
-- passport-jwt.
+| Маршрут | Действующая сессия | Гость |
+|---|---|---|
+| GET /application | Страница Handlebars | 302 на /authorization |
+| GET /api/auth/me | JSON с id, fullName, email, roles, organizationId и заголовком Cache-Control: no-store | 401 JSON |
 
-В рамках первоначального анализа действующая
-JWT-стратегия в исходном коде не обнаружена.
-
-Форма и LocalStrategy принимают email. UserService нормализует адрес, проверяет ACTIVE и активность связанной организации. AuthService использует bcrypt.compare и исключает хеш из результата. При восстановлении UserService выбирает безопасные поля.
-
-SessionSerializer сохраняет только ID. В AuthController дополнительно записывается req.session.userId. Cookie действует 24 часа, используется MemoryStore. Проверки sessionVersion и абсолютного срока на сервере предстоит реализовать в 07. Страница /application остаётся под AuthenticatedGuard, API /applications отключено. См. [аудит](CODE_REVIEW.md).
+Защита пока локальная. API /applications отключено. Глобальные Guards запланированы в 08.
 
 ## 10. Целевая архитектура после блока 05
 
@@ -277,7 +269,7 @@ SessionSerializer сохраняет только ID. В AuthController допо
 - В 14 администрациях первоначально по одному ответственному. Допускаются несколько персональных записей в организации. Заявки остаются у организации при смене ответственного. Автор и фактический заявитель могут различаться.
 - Демонстрация включает 21 персональную запись — 14 CLIENT, один DISPATCHER, три ENGINEER без специализации, один MANAGER, один ADMIN и один SUPER_ADMIN. Диспетчер распределяет обращения, инженеры выполняют работы, руководитель контролирует. ADMIN управляет обычными пользователями и организациями без доступа к заявкам. SUPER_ADMIN имеет все предусмотренные права.
 - Глобальные AuthenticationGuard и PermissionsGuard проверяют вход и разрешения. Сервисы и Prisma ограничивают данные для каждого действия. Смена ролей или организации отзывает сессии через sessionVersion.
-- Публичную регистрацию исключить. Вход по Email и паролю, Passport Local и bcrypt. Приглашение и административный сброс по Email. Сессии Express на 12 часов с проверкой sessionVersion. От JWT отказаться.
+- Публичную регистрацию исключить. Вход по Email и паролю, Passport Local и bcrypt. Приглашение и административный сброс по Email. Сессии Express на 12 часов с проверкой sessionVersion. JWT удалён в 07.
 - Поэтапно выделить REST API под /api и отдельный Frontend. Handlebars сохраняется до проверки переноса. Цель выпуска — GitHub, Docker Compose и публичная демонстрация через HTTPS.
 - Тренажёр отключён в 05.1. См. [результаты проверок](CODE_REVIEW.md).
 

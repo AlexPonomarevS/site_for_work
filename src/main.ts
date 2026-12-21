@@ -3,8 +3,7 @@ import { AppModule } from './app.module';
 import { join } from 'path';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as hbs from 'express-handlebars';
-import * as session from 'express-session';
-import * as passport from 'passport';
+import { configureSessions } from './auth/session';
 import * as process from 'node:process';
 
 async function bootstrap() {
@@ -12,6 +11,12 @@ async function bootstrap() {
   const port = process.env.PORT || 3000;
 
   // Настройка статических файлов, папок для представлений и движка шаблонов
+  configureApp(app);
+  await app.listen(port);
+  console.log(`Server running on http://localhost:${port}`);
+}
+
+export function configureApp(app: NestExpressApplication) {
   app.useStaticAssets(join(__dirname, '..', 'public'));
   app.setBaseViewsDir(join(__dirname, '..', 'views'));
   app.setViewEngine('hbs');
@@ -28,20 +33,6 @@ async function bootstrap() {
     }),
   );
 
-  app.use(
-    session({
-      secret: process.env.SESSION_SECRET || 'my-session-secret',
-      resave: false,
-      saveUninitialized: false,
-      cookie: { maxAge: 24 * 60 * 60 * 1000, secure: false },
-    }),
-  );
-
-  // Инициализируем Passport
-  app.use(passport.initialize());
-  app.use(passport.session());
-
-  await app.listen(port);
-  console.log(`Server running on http://localhost:${port}`);
+  configureSessions(app);
 }
-bootstrap();
+if (require.main === module) bootstrap();

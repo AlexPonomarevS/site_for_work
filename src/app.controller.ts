@@ -1,5 +1,8 @@
-import { Controller, Get, Render, Req, UseGuards } from '@nestjs/common';
-import { AuthenticatedGuard } from './auth/guards/authenticated.guard';
+import { Controller, Get, Render, Req, UseGuards, UseFilters } from '@nestjs/common';
+import {
+  AuthenticatedGuard,
+  LoginRedirectFilter,
+} from './auth/guards/authenticated.guard';
 import { Request } from 'express';
 
 @Controller()
@@ -109,6 +112,7 @@ export class AppController {
     return { title: 'UPS', pageType: 'UPS', user: req.user };
   }
 
+  @UseFilters(LoginRedirectFilter)
   @UseGuards(AuthenticatedGuard)
   @Get('/application')
   @Render('application')
