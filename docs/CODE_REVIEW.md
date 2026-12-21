@@ -80,3 +80,16 @@
 | 08, 13 | src/application/application.controller.ts:26–55,139–173 допускает подстановку неизвестного автора при создании заявки и заметки. Удаление и карточка не проверяют область доступа. | Запретить анонимные операции и физическое удаление. Проверять доступ к конкретной записи. |
 | 08, 13 | src/application/application.controller.ts:175–216 проверяет ADMIN вручную для статуса и раздела. views/application-detail.hbs:171,193 использует isAdmin для интерфейса. | Сверить действия с рабочими ролями и проверять переходы на сервере. |
 | 13, 15 | src/application/application.service.ts:35–44 фильтрует список по имени и загружает карточку со всеми заметками по ID. src/application/application.controller.ts:57–63 получает данные Excel без проверки полномочий. | Проверить изоляцию организаций, назначение, видимость INTERNAL и отдельные права экспорта. |
+
+## Проверки задачи 05.1 · 21 декабря 2026 года
+
+Сборка npm run build и git diff --check прошли. В локальном HTTP-тесте с подменой доступа к Prisma вызовов клиента не было. TrainerModule отсутствовал в контейнере NestJS, ссылки на тренажёр в проверенных страницах отсутствовали.
+
+| Метод | Пути | Результат |
+|---|---|---|
+| GET | /trainer, /mytrainer, /admintrainer, /trainer/questions, /trainer/question/1, /trainer/total | 404 |
+| POST | /trainer/question | 404 |
+| GET | /, /servicecenter, /techsupport, /authorization, /registration, /sections | 200 |
+| GET | /application без входа | 302 на /authorization |
+
+Полный сценарий входа с PostgreSQL не проверялся. Замечания к логике вопросов сохраняются на случай возвращения тренажёра.
