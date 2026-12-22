@@ -1,3 +1,5 @@
+import { EmailService } from '../email/email.service';
+import { issue, deliver } from '../auth/user-token.service';
 import { ConflictException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { createInterface } from 'node:readline/promises';
@@ -8,12 +10,13 @@ export async function bootstrapAdmin(
   db: PrismaClient,
   fullName: string,
   email: string,
+  mail = new EmailService(),
 ) {
   const data = input(CreateUserDto).transform(
     { fullName, email, roles: ['SUPER_ADMIN'] },
     { type: 'body' },
   );
-  return serial(db, async (tx) => {
+  const result = await serial(db, async (tx) => {
     if (
       (await tx.user.count()) ||
       (await tx.adminAuditLog.findFirst({
@@ -23,13 +26,22 @@ export async function bootstrapAdmin(
       throw new ConflictException('Первичное создание недоступно');
     const user = await tx.user.create({
       data,
-      select: { id: true, status: true },
+      select: { id: true, status: true, email: true, roles: true },
     });
     await tx.adminAuditLog.create({
       data: { action: 'SUPER_ADMIN_BOOTSTRAPPED', targetUserId: user.id },
     });
-    return user;
+    return {
+      id: user.id,
+      status: user.status,
+      letter: await issue(tx, user, 'ACTIVATION', 'INVITATION_ISSUED'),
+    };
   });
+  return {
+    id: result.id,
+    status: result.status,
+    delivery: await deliver(db, mail, result.letter),
+  };
 }
 async function main() {
   const db = new PrismaClient();
@@ -40,7 +52,12 @@ async function main() {
   try {
     const name = await reader.question('ФИО: ');
     const email = await reader.question('Email: ');
-    console.log(await bootstrapAdmin(db, name, email));
+    const result = await bootstrapAdmin(db, name, email);
+    console.log(result);
+    if (result.delivery === 'FAILED')
+      console.error(
+        'Запись создана. Повторите отправку через npm run admin:recover',
+      );
   } finally {
     reader.close();
     await db.$disconnect();

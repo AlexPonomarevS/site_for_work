@@ -1,0 +1,18 @@
+ALTER TYPE "UserTokenPurpose" ADD VALUE 'EMAIL_CHANGE';
+ALTER TYPE "AdminAction" ADD VALUE 'INVITATION_ISSUED';
+ALTER TYPE "AdminAction" ADD VALUE 'INVITATION_RESENT';
+ALTER TYPE "AdminAction" ADD VALUE 'USER_ACTIVATED';
+ALTER TYPE "AdminAction" ADD VALUE 'PASSWORD_RESET_REQUESTED';
+ALTER TYPE "AdminAction" ADD VALUE 'PASSWORD_RESET_COMPLETED';
+ALTER TYPE "AdminAction" ADD VALUE 'EMAIL_CHANGE_REQUESTED';
+ALTER TYPE "AdminAction" ADD VALUE 'EMAIL_CHANGE_CONFIRMED';
+ALTER TYPE "AdminAction" ADD VALUE 'ADMIN_RECOVERY_REQUESTED';
+ALTER TYPE "AdminAction" ADD VALUE 'EMAIL_DELIVERY_FAILED';
+ALTER TABLE "UserToken"
+ ADD COLUMN "pendingEmail" TEXT,
+ ADD COLUMN "recovery" BOOLEAN NOT NULL DEFAULT false,
+ ADD CONSTRAINT "UserToken_email_check" CHECK (
+   ("purpose"::text = 'EMAIL_CHANGE') = ("pendingEmail" IS NOT NULL)
+   AND ("pendingEmail" IS NULL OR ("pendingEmail" = lower(trim("pendingEmail")) AND length("pendingEmail") > 0))
+   AND (NOT "recovery" OR "pendingEmail" IS NOT NULL)
+ );

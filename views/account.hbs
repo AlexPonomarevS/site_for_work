@@ -1,0 +1,48 @@
+<html lang='ru'><head><meta charset='utf-8' /><meta
+      name='viewport'
+      content='width=device-width,initial-scale=1'
+    />
+    <title>{{title}}</title><style>
+      body {
+        font: 1rem/1.5 system-ui;
+        color: #162946;
+        background: #eff4fa;
+        margin: 0;
+      }
+      main {
+        max-width: 25rem;
+        margin: 10vh auto;
+        background: white;
+        padding: 2rem;
+        border-radius: 1rem;
+      }
+      input,
+      button {
+        box-sizing: border-box;
+        width: 100%;
+        font: inherit;
+        padding: 0.75rem;
+        border-radius: 0.5rem;
+        border: 1px solid #879bb7;
+      }
+      button {
+        color: white;
+        background: #1851b8;
+        cursor: pointer;
+        margin-top: 1rem;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+    </style></head><body><main><h1>{{title}}</h1>
+      <form method='post' action='/api/auth/{{action}}'>
+        {{#if password}}<label>Пароль от 12 символов, до 72 байт<input
+              type='password'
+              required
+              minlength='12'
+              maxlength='72'
+              autocomplete='new-password'
+            /></label>{{/if}}
+        <button disabled>Подтвердить</button></form>
+      <p role='status'></p><a href='/authorization'>Перейти ко входу</a></main>
+    <script src='/account-access.js'></script></body></html>

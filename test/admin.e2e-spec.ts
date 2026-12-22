@@ -1,3 +1,21 @@
+import { EmailService } from '../src/email/email.service';
+import { recover } from '../src/cli/admin-recover';
+const outbox: { to: string; text: string }[] = [];
+let fail = false;
+jest.mock('nodemailer', () => ({
+  createTransport: () => ({
+    sendMail: (message: { to: string; text: string }) => {
+      if (fail) {
+        fail = false;
+        throw Error('offline');
+      }
+      outbox.push(message);
+    },
+  }),
+}));
+function lastToken() {
+  return outbox.at(-1)!.text.split('#')[1].slice(0, 43);
+}
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -82,10 +100,11 @@ describe('Administration', () => {
     });
     hash = await bcrypt.hash(password, 6);
     rootId = first.id;
-    await db.user.update({
-      where: { id: rootId },
-      data: { passwordHash: hash, status: 'ACTIVE' },
-    });
+    await recover(db, rootId, app.get(EmailService));
+    await agent()
+      .post('/api/auth/activate')
+      .send({ token: lastToken(), password })
+      .expect(200);
     root = await login(first.email);
     const other = await active('ADMIN');
     adminId = other.id;
@@ -112,6 +131,134 @@ describe('Administration', () => {
       await app?.close();
       await db?.$disconnect();
     }
+  });
+  it('recovers privileged mail via CLI and sends a separate reset', async () => {
+    const other = await active('SUPER_ADMIN');
+    const mail = app.get(EmailService);
+    await expect(recover(db, adminId, mail)).rejects.toThrow();
+    await admin.post(users + '/' + other.id + '/password-reset').expect(404);
+    await root.post(users + '/' + rootId + '/password-reset').expect(403);
+    await recover(db, other.id, mail, 'rescue' + suffix);
+    const token = lastToken();
+    await agent()
+      .post('/api/auth/confirm-email')
+      .send({ token })
+      .expect(200)
+      .expect({ success: true, resetDelivery: 'SENT' });
+    expect(outbox.at(-2)?.to).toBe('rescue' + suffix);
+    expect(outbox.at(-2)?.text).toContain('reset-password#');
+    expect(outbox.at(-1)?.to).toBe(other.email);
+  });
+  it('recovers failed delivery and consumes an invitation once', async () => {
+    fail = true;
+    const email = 'invite' + suffix;
+    const result = await admin
+      .post(users)
+      .send({ email, fullName: key, roles: ['ENGINEER'] })
+      .expect(201);
+    expect((result.body as { delivery: string }).delivery).toBe('FAILED');
+    const id = Number((result.body as { id: number }).id);
+    const path = users + '/' + id;
+    await admin.post(path + '/invitation').expect(200);
+    const old = lastToken();
+    await admin.post(path + '/invitation').expect(200);
+    const token = lastToken();
+    const activate = (token: string) =>
+      agent().post('/api/auth/activate').send({ token, password });
+    await activate(old).expect(400);
+    await agent()
+      .post('/api/auth/reset-password')
+      .send({ token, password })
+      .expect(400);
+    await agent()
+      .get('/account/activate')
+      .expect(200)
+      .expect(/new-password/);
+    const responses = await Promise.all([activate(token), activate(token)]);
+    expect(responses.map((r) => r.status).sort()).toEqual([200, 400]);
+    await activate(token).expect(400);
+    const first = await login(email),
+      second = await login(email);
+    await admin.post(path + '/password-reset').expect(200);
+    const reset = lastToken();
+    await first.get('/api/auth/me').expect(200);
+    const next = randomUUID();
+    await agent()
+      .post('/api/auth/reset-password')
+      .send({ token: reset, password: next })
+      .expect(200);
+    for (const device of [first, second])
+      await device.get('/api/auth/me').expect(401);
+    const user = await db.user.findUniqueOrThrow({ where: { id } });
+    expect(await bcrypt.compare(password, user.passwordHash!)).toBe(false);
+    expect(await bcrypt.compare(next, user.passwordHash!)).toBe(true);
+    await admin
+      .post(path + '/email-change')
+      .send({ email: 'fresh' + suffix })
+      .expect(200);
+    expect((await db.user.findUniqueOrThrow({ where: { id } })).email).toBe(
+      email,
+    );
+    const confirm = lastToken();
+    await agent()
+      .post('/api/auth/confirm-email')
+      .send({ token: confirm })
+      .expect(200);
+    expect((await db.user.findUniqueOrThrow({ where: { id } })).email).toBe(
+      'fresh' + suffix,
+    );
+    const logs = await db.adminAuditLog.findMany({
+      where: { targetUserId: id },
+    });
+    expect(logs.some((l) => l.action === 'EMAIL_DELIVERY_FAILED')).toBe(true);
+    expect(JSON.stringify(logs)).not.toContain(token);
+  });
+
+  it('rejects expired, blocked and replaced links under concurrent resets', async () => {
+    const target = await active('ENGINEER');
+    const path = users + '/' + target.id;
+    const reset = () => admin.post(path + '/password-reset');
+    await reset().expect(200);
+    const token = lastToken();
+    const where = { userId: target.id, usedAt: null, revokedAt: null };
+    const row = await db.userToken.findFirstOrThrow({ where });
+    expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBe(1800000);
+    await db.userToken.update({
+      where: { id: row.id },
+      data: {
+        createdAt: new Date(Date.now() - 3600000),
+        expiresAt: new Date(Date.now() - 1000),
+      },
+    });
+    await agent()
+      .post('/api/auth/reset-password')
+      .send({ token, password })
+      .expect(400);
+    const pair = await Promise.all([reset(), reset()]);
+    expect(pair.some((r) => r.status === 200)).toBe(true);
+    expect(pair.every((r) => [200, 409].includes(r.status))).toBe(true);
+    expect(await db.userToken.count({ where })).toBe(1);
+    await admin.post(path + '/block').expect(200);
+    await reset().expect(409);
+    expect(await db.userToken.count({ where })).toBe(0);
+  });
+  it('allows only one confirmation of a shared destination', async () => {
+    const a = await active('ENGINEER'),
+      b = await active('ENGINEER');
+    const tokens: string[] = [];
+    for (const user of [a, b]) {
+      await admin
+        .post(users + '/' + user.id + '/email-change')
+        .send({ email: 'shared' + suffix })
+        .expect(200);
+      tokens.push(lastToken());
+    }
+    const results = await Promise.all(
+      tokens.map((token) =>
+        agent().post('/api/auth/confirm-email').send({ token }),
+      ),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
   });
   it('prevents repeat bootstrap and protects privileged accounts', async () => {
     await expect(
@@ -223,9 +370,9 @@ describe('Administration', () => {
     expect(JSON.stringify(logs.body)).not.toMatch(
       /ADMIN|passwordHash|tokenHash/,
     );
-    expect(JSON.stringify((await root.get(audit).expect(200)).body)).toContain(
-      'SUPER_ADMIN_BOOTSTRAPPED',
-    );
+    expect(
+      JSON.stringify((await root.get(audit + '?take=100').expect(200)).body),
+    ).toContain('SUPER_ADMIN_BOOTSTRAPPED');
   });
   it('preserves personal status and invalidates sessions on organization deactivation', async () => {
     await admin.post(orgs).send({ name: key }).expect(201);
@@ -240,7 +387,15 @@ describe('Administration', () => {
       .patch(path)
       .send({ name: key + '-updated' })
       .expect(200);
+    const reset = users + '/' + client.id + '/password-reset';
+    await admin.post(reset).expect(200);
+    const token = lastToken();
     await admin.post(path + '/deactivate').expect(200);
+    await admin.post(reset).expect(409);
+    await agent()
+      .post('/api/auth/reset-password')
+      .send({ token, password })
+      .expect(400);
     await admin
       .post(users)
       .send({

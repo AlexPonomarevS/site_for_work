@@ -1,3 +1,5 @@
+import { AccountAccessService } from '../auth/account-access.service';
+import { issue, Letter } from '../auth/user-token.service';
 import {
   ConflictException,
   Injectable,
@@ -32,6 +34,7 @@ type Change = UpdateUserDto | AccessDto | 'block' | 'unblock';
 export class UserAdminService {
   constructor(
     private audit: AuditService,
+    private access: AccountAccessService,
     private policy: UserPolicyService,
   ) {}
   list(actor: AuthenticatedUser, page: PageDto) {
@@ -54,28 +57,42 @@ export class UserAdminService {
       return user;
     });
   }
-  create(actor: AuthenticatedUser, dto: CreateUserDto) {
-    return this.audit.run(actor, 'USER_MANAGE', async (tx, ordinary) => {
-      const access = await this.policy.assignment(tx, dto, ordinary);
-      const user = await tx.user.create({
-        data: { fullName: dto.fullName, email: dto.email, ...access },
-        select,
-      });
-      await tx.adminAuditLog.create({
-        data: {
-          actorId: actor.id,
-          targetUserId: user.id,
-          action: 'USER_CREATED',
-          restricted: privileged(user.roles),
-          after: { ...access, status: user.status },
-        },
-      });
-      return user;
-    });
+  async create(actor: AuthenticatedUser, dto: CreateUserDto) {
+    const result = await this.audit.run(
+      actor,
+      'USER_MANAGE',
+      async (tx, ordinary) => {
+        const access = await this.policy.assignment(tx, dto, ordinary);
+        const user = await tx.user.create({
+          data: { fullName: dto.fullName, email: dto.email, ...access },
+          select,
+        });
+        await tx.adminAuditLog.create({
+          data: {
+            actorId: actor.id,
+            targetUserId: user.id,
+            action: 'USER_CREATED',
+            restricted: privileged(user.roles),
+            after: { ...access, status: user.status },
+          },
+        });
+        return {
+          user,
+          letter: await issue(
+            tx,
+            user,
+            'ACTIVATION',
+            'INVITATION_ISSUED',
+            actor.id,
+          ),
+        };
+      },
+    );
+    return { ...result.user, delivery: await this.access.send(result.letter) };
   }
-  change(actor: AuthenticatedUser, id: number, change: Change) {
+  async change(actor: AuthenticatedUser, id: number, change: Change) {
     const assignment = typeof change === 'object' && 'roles' in change;
-    return this.audit.run(
+    const result = await this.audit.run(
       actor,
       assignment ? 'USER_ASSIGN_ROLES' : 'USER_MANAGE',
       async (tx, ordinary) => {
@@ -84,6 +101,7 @@ export class UserAdminService {
           select: { ...select, passwordHash: true },
         });
         if (!old) throw new NotFoundException();
+        let letter: Letter | undefined;
         let action: AdminAction;
         let data: Prisma.UserUncheckedUpdateInput;
         let revoke = false;
@@ -128,7 +146,14 @@ export class UserAdminService {
           const email = change.email ?? old.email;
           const fullName = change.fullName ?? old.fullName;
           revoke = email !== old.email;
-          if (revoke && old.passwordHash)
+          if (
+            revoke &&
+            (old.status !== 'PENDING' ||
+              (old.organizationId !== null &&
+                !(await tx.organization.findFirst({
+                  where: { id: old.organizationId, isActive: true },
+                }))))
+          )
             throw new ConflictException('Требуется подтверждение нового Email');
           if (!revoke && fullName === old.fullName) return this.safe(old);
           data = { email, fullName };
@@ -149,9 +174,21 @@ export class UserAdminService {
             after,
           },
         });
-        return user;
+        if (action === 'USER_UPDATED' && revoke)
+          letter = await issue(
+            tx,
+            user,
+            'ACTIVATION',
+            'INVITATION_RESENT',
+            actor.id,
+          );
+        return { user, letter };
       },
     );
+    if (!('user' in result)) return result;
+    return result.letter
+      ? { ...result.user, delivery: await this.access.send(result.letter) }
+      : result.user;
   }
   private safe({
     passwordHash,

@@ -42,15 +42,17 @@ model Organization {
 }
 
 model UserToken {
-  id        Int              @id @default(autoincrement())
-  userId    Int
-  user      User             @relation(fields: [userId], references: [id], onDelete: Restrict)
-  purpose   UserTokenPurpose
-  tokenHash String           @unique
-  expiresAt DateTime
-  usedAt    DateTime?
-  revokedAt DateTime?
-  createdAt DateTime         @default(now())
+  id           Int              @id @default(autoincrement())
+  userId       Int
+  user         User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  purpose      UserTokenPurpose
+  pendingEmail String?
+  recovery     Boolean          @default(false)
+  tokenHash    String           @unique
+  expiresAt    DateTime
+  usedAt       DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime         @default(now())
 
   // Partial unique index for outstanding tokens is defined in SQL.
   @@index([userId, purpose])
@@ -66,6 +68,7 @@ enum UserStatus {
 enum UserTokenPurpose {
   ACTIVATION
   PASSWORD_RESET
+  EMAIL_CHANGE
 }
 
 model Question {
@@ -133,6 +136,15 @@ enum Section {
 }
 
 enum AdminAction {
+  INVITATION_ISSUED
+  INVITATION_RESENT
+  USER_ACTIVATED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_RESET_COMPLETED
+  EMAIL_CHANGE_REQUESTED
+  EMAIL_CHANGE_CONFIRMED
+  ADMIN_RECOVERY_REQUESTED
+  EMAIL_DELIVERY_FAILED
   SUPER_ADMIN_BOOTSTRAPPED
   USER_CREATED
   USER_UPDATED

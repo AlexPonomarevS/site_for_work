@@ -221,7 +221,7 @@
 
 ### EmailModule
 
-Отправка почтовых уведомлений.
+[EmailService](../src/email/email.service.ts#L22) формирует текстовые и HTML-письма. APP_URL задаёт базовый адрес ссылок. Локально по умолчанию используется http://localhost:3000, в production требуется HTTPS. В режиме test используется транспорт в памяти, в E2E отправка подменена.
 
 ### PrismaService
 
@@ -269,9 +269,26 @@ PostgreSQL 17.12 установлен в профиле Windows в `%LOCALAPPDAT
 
 ### Администрирование · блок 09
 
-В обеих локальных базах применены init и [admin_audit](../prisma/migrations/20261222090000_admin_audit/migration.sql). [AdminAuditLog](../prisma/schema.prisma#L148) хранит тип события, идентификаторы участников, видимость и изменения. Идентификаторы не имеют внешних ключей.
+В обеих локальных базах применены init и [admin_audit](../prisma/migrations/20261222090000_admin_audit/migration.sql). [AdminAuditLog](../prisma/schema.prisma) хранит тип события, идентификаторы участников, видимость и изменения. Идентификаторы не имеют внешних ключей.
 
-[Команда npm run admin:bootstrap](../src/cli/admin-bootstrap.ts) запрашивает ФИО и Email. При отсутствии пользователей и события bootstrap она создаёт первого SUPER_ADMIN в статусе PENDING и запись журнала. Повторный запуск запрещён. Отправка приглашения ожидает блока 10.
+[Команда npm run admin:bootstrap](../src/cli/admin-bootstrap.ts) запрашивает ФИО и Email. При отсутствии пользователей и события bootstrap она создаёт первого SUPER_ADMIN в статусе PENDING и запись журнала. Повторный запуск запрещён. После commit отправляется приглашение. При ошибке использовать [npm run admin:recover](../src/cli/admin-recover.ts#L9) с ID SUPER_ADMIN. Команда запрашивает подтверждение проверки личности и при необходимости новый Email.
+
+### Доступ к учётной записи · блок 10
+
+**Состояние БД.** Только site_for_work_test получила [account_access](../prisma/migrations/20261223000000_account_access/migration.sql). В site_for_work отсутствуют новые поля UserToken и значения перечислений. До отдельного согласования миграции не использовать основную базу для новых операций.
+
+[Контроллер](../src/auth/account-access.controller.ts#L51) принимает следующие POST-запросы.
+
+| Маршрут | Тело | Назначение |
+|---|---|---|
+| /api/admin/users/:id/invitation | Пустое | Повторное приглашение |
+| /api/admin/users/:id/password-reset | Пустое | Инициирование сброса |
+| /api/admin/users/:id/email-change | email | Запрос смены адреса |
+| /api/auth/activate | token, password | Активация |
+| /api/auth/reset-password | token, password | Установка нового пароля |
+| /api/auth/confirm-email | token | Подтверждение адреса |
+
+Создание пользователя автоматически выпускает приглашение. Поле delivery в ответе показывает результат передачи письма транспорту (SENT или FAILED). [Форма](../views/account.hbs) доступна по GET /account/activate, /account/reset-password и /account/confirm-email. [Скрипт](../public/account-access.js) читает токен из фрагмента URL, очищает адресную строку и передаёт токен в теле POST после подтверждения.
 
 | Ресурс | Методы относительно /api/admin |
 |---|---|

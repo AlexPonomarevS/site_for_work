@@ -1,3 +1,6 @@
+import { AccountAccessService } from '../auth/account-access.service';
+import { AccountAccessController } from '../auth/account-access.controller';
+import { EmailModule } from '../email/email.module';
 import { UserAdminService } from './user-admin.service';
 import { UserPolicyService } from './user-policy.service';
 import { OrganizationService } from '../organization/organization.service';
@@ -11,9 +14,15 @@ import { AuthModule } from '../auth/auth.module';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Module({
-  imports: [forwardRef(() => AuthModule)],
-  controllers: [UserController, OrganizationController, AuditController],
+  imports: [EmailModule, forwardRef(() => AuthModule)],
+  controllers: [
+    AccountAccessController,
+    UserController,
+    OrganizationController,
+    AuditController,
+  ],
   providers: [
+    AccountAccessService,
     UserService,
     PrismaService,
     UserAdminService,

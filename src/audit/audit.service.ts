@@ -24,7 +24,11 @@ export async function serial<T>(
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         if (error.code === 'P2002')
-          throw new ConflictException('Email уже занят');
+          throw new ConflictException(
+            String(error.meta?.target).includes('email')
+              ? 'Email уже занят'
+              : 'Конфликт уникальности. Повторите запрос',
+          );
         if (error.code === 'P2034') {
           if (attempt < 3) continue;
           throw new ConflictException(
