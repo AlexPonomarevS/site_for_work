@@ -1,9 +1,23 @@
+import { Controller, Get, Logger } from '@nestjs/common';
+import { Public } from '../src/auth/access.decorator';
+import { PrismaService } from '../src/prisma/prisma.service';
+jest.mock('nodemailer', () => ({
+  createTransport: () => ({ sendMail: jest.fn() }),
+}));
 import { Test } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
 
+@Controller('failure')
+class FailureProbe {
+  @Public() @Get() fail() {
+    throw new Error(
+      'DEMO_SECRET passwordHash tokenHash https://example.invalid/#TOKEN',
+    );
+  }
+}
 describe('Public HTML', () => {
   let app: NestExpressApplication;
   beforeAll(async () => {
@@ -13,13 +27,58 @@ describe('Public HTML', () => {
     process.env.DATABASE_URL = url;
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
+      controllers: [FailureProbe],
     }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
     await app.init();
   });
   afterAll(async () => {
-    await app?.close();
+    if (!app) return;
+    const clients = app.get(PrismaService, { each: true });
+    const disconnect = jest.spyOn(clients[0].getPrismaClient(), '$disconnect');
+    await app.close();
+    expect(clients).toHaveLength(1);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+  it('keeps secrets out of errors and logs', async () => {
+    const log = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    try {
+      const bad = await request(app.getHttpServer())
+        .post('/api/auth/activate')
+        .type('json')
+        .send('{"token":DEMO_SECRET}')
+        .expect(400);
+      expect(bad.body).toMatchObject({ message: 'Invalid JSON' });
+      const failure = await request(app.getHttpServer())
+        .get('/failure?token=DEMO_SECRET')
+        .expect(500);
+      expect(log).toHaveBeenCalledWith({
+        method: 'GET',
+        route: '/failure',
+        status: 500,
+      });
+      expect(
+        bad.text + failure.text + JSON.stringify(log.mock.calls),
+      ).not.toMatch(/DEMO_SECRET|passwordHash|tokenHash|example.invalid/);
+    } finally {
+      log.mockRestore();
+    }
+  });
+  it('preserves JSON size limits', async () => {
+    await request(app.getHttpServer())
+      .post('/api/auth/activate')
+      .send({ token: 'x'.repeat(110000) })
+      .expect(413);
+  });
+  it('rejects passwords over 72 UTF-8 bytes before lookup', async () => {
+    await request(app.getHttpServer())
+      .post('/api/auth/activate')
+      .send({ token: 'a'.repeat(43), password: 'я'.repeat(40) })
+      .expect(400)
+      .expect(/72/);
   });
   it.each([
     '/',

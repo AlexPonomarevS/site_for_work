@@ -7,7 +7,7 @@ import {
   UserTokenPurpose,
 } from '@prisma/client';
 import { randomBytes, createHash } from 'node:crypto';
-import { revokeLinks } from '../audit/audit.service';
+
 import { EmailService } from '../email/email.service';
 import { privileged } from '../user/user-policy.service';
 
@@ -99,4 +99,11 @@ export async function issue(
     targetUserId: user.id,
     restricted: data.restricted,
   };
+}
+
+export async function revokeLinks(tx: Tx, where: Prisma.UserTokenWhereInput) {
+  await tx.userToken.updateMany({
+    where: { ...where, usedAt: null, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
 }

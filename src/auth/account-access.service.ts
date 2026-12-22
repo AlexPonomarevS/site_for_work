@@ -7,11 +7,10 @@ import {
 } from '@nestjs/common';
 import { UserTokenPurpose, Prisma } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
-import { AuditService, serial, revokeLinks } from '../audit/audit.service';
-import { PrismaService } from '../prisma/prisma.service';
-import { EmailService } from '../email/email.service';
-import type { AuthenticatedUser } from './session';
+import { AuditService } from '../audit/audit.service';
+import { serial } from '../prisma/serial';
 import {
+  revokeLinks,
   issue,
   digest,
   available,
@@ -20,6 +19,9 @@ import {
   deliver,
   Letter,
 } from './user-token.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from '../email/email.service';
+import type { AuthenticatedUser } from './session';
 
 export async function checkEmail(tx: Prisma.TransactionClient, email: string) {
   if (await tx.user.findUnique({ where: { email }, select: { id: true } }))

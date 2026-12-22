@@ -5,7 +5,6 @@ import { AppService } from './app.service';
 // import { TrainerModule } from './trainer/trainer.module';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
-import { EmailModule } from './email/email.module';
 
 @Module({
   controllers: [AppController],
@@ -14,7 +13,6 @@ import { EmailModule } from './email/email.module';
     // TrainerModule,
     UserModule,
     AuthModule,
-    EmailModule,
   ],
   providers: [AppService],
 })

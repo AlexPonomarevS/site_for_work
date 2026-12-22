@@ -1,5 +1,5 @@
 import { AccountAccessService } from '../auth/account-access.service';
-import { issue, Letter } from '../auth/user-token.service';
+import { issue, Letter, revokeLinks } from '../auth/user-token.service';
 import {
   ConflictException,
   Injectable,
@@ -7,13 +7,9 @@ import {
 } from '@nestjs/common';
 import { AdminAction, Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from '../auth/session';
-import { AuditService, revokeLinks } from '../audit/audit.service';
-import {
-  AccessDto,
-  CreateUserDto,
-  UpdateUserDto,
-  PageDto,
-} from './dto/create-user.dto';
+import { AuditService } from '../audit/audit.service';
+import { AccessDto, CreateUserDto, UpdateUserDto } from './dto/create-user.dto';
+import { PageDto } from '../common/dto/page.dto';
 import { privileged, UserPolicyService } from './user-policy.service';
 
 const select = {

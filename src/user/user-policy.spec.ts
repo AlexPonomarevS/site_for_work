@@ -1,6 +1,7 @@
 import { Prisma, Role } from '@prisma/client';
 import { normalizeAccess, UserPolicyService } from './user-policy.service';
-import { input, CreateUserDto } from './dto/create-user.dto';
+import { input } from '../common/pipes/input.pipe';
+import { CreateUserDto } from './dto/create-user.dto';
 
 describe('Administration policy', () => {
   for (const names of [

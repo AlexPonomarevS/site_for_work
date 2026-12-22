@@ -3,9 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { AuditService, revokeLinks } from '../audit/audit.service';
+import { AuditService } from '../audit/audit.service';
+import { revokeLinks } from '../auth/user-token.service';
 import type { AuthenticatedUser } from '../auth/session';
-import { OrganizationDto, PageDto } from '../user/dto/create-user.dto';
+import { OrganizationDto } from '../organization/organization.dto';
+import { PageDto } from '../common/dto/page.dto';
 
 @Injectable()
 export class OrganizationService {

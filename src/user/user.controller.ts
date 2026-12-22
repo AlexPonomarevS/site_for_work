@@ -13,15 +13,11 @@ import {
 import { RequirePermission } from '../auth/access.decorator';
 import type { AuthenticatedUser } from '../auth/session';
 import { UserAdminService } from './user-admin.service';
-import {
-  input,
-  PageDto,
-  CreateUserDto,
-  UpdateUserDto,
-  AccessDto,
-  EmptyDto,
-  idPipe,
-} from '../user/dto/create-user.dto';
+import { input } from '../common/pipes/input.pipe';
+import { PageDto } from '../common/dto/page.dto';
+import { CreateUserDto, UpdateUserDto, AccessDto } from './dto/create-user.dto';
+import { EmptyDto } from '../common/dto/empty.dto';
+import { idPipe } from '../common/pipes/id.pipe';
 
 @Controller('api/admin/users')
 export class UserController {
@@ -59,7 +55,7 @@ export class UserController {
   update(
     @Req() req: { user: AuthenticatedUser },
     @Param('id', idPipe) id: number,
-    @Body(input(UpdateUserDto)) dto: UpdateUserDto,
+    @Body(input(UpdateUserDto, true)) dto: UpdateUserDto,
   ) {
     return this.service.change(req.user, id, dto);
   }

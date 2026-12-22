@@ -26,7 +26,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { bootstrapAdmin } from '../src/cli/admin-bootstrap';
-import { serial } from '../src/audit/audit.service';
+import { serial } from '../src/prisma/serial';
 
 jest.setTimeout(30000);
 describe('Administration', () => {
@@ -129,7 +129,6 @@ describe('Administration', () => {
       }
     } finally {
       await app?.close();
-      await db?.$disconnect();
     }
   });
   it('recovers privileged mail via CLI and sends a separate reset', async () => {

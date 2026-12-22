@@ -7,14 +7,14 @@ import { OrganizationService } from '../organization/organization.service';
 import { OrganizationController } from '../organization/organization.controller';
 import { AuditService } from '../audit/audit.service';
 import { AuditController } from '../audit/audit.controller';
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { UserService } from './user.service';
 import { UserController } from './user.controller';
-import { AuthModule } from '../auth/auth.module';
-import { PrismaService } from '../prisma/prisma.service';
+import { AuthorizationModule } from '../auth/authorization.module';
+import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
-  imports: [EmailModule, forwardRef(() => AuthModule)],
+  imports: [EmailModule, AuthorizationModule, PrismaModule],
   controllers: [
     AccountAccessController,
     UserController,
@@ -24,7 +24,6 @@ import { PrismaService } from '../prisma/prisma.service';
   providers: [
     AccountAccessService,
     UserService,
-    PrismaService,
     UserAdminService,
     UserPolicyService,
     OrganizationService,

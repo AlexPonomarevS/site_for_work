@@ -1,3 +1,4 @@
+import { HttpErrorFilter, jsonError } from './common/http-error.filter';
 import { AuthorizationService } from './auth/authorization.service';
 import type { AuthenticatedUser } from './auth/session';
 import { NestFactory } from '@nestjs/core';
@@ -13,12 +14,16 @@ async function bootstrap() {
   const port = process.env.PORT || 3000;
 
   // Настройка статических файлов, папок для представлений и движка шаблонов
+  app.enableShutdownHooks();
   configureApp(app);
   await app.listen(port);
   console.log(`Server running on http://localhost:${port}`);
 }
 
 export function configureApp(app: NestExpressApplication) {
+  app.useGlobalFilters(new HttpErrorFilter(app.getHttpAdapter()));
+  app.useBodyParser('json');
+  app.use(jsonError);
   const authorization = app.get(AuthorizationService);
   app.useStaticAssets(join(__dirname, '..', 'public'));
   app.setBaseViewsDir(join(__dirname, '..', 'views'));
@@ -42,4 +47,4 @@ export function configureApp(app: NestExpressApplication) {
 
   configureSessions(app);
 }
-if (require.main === module) bootstrap();
+if (require.main === module) void bootstrap();

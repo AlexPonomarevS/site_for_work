@@ -1,3 +1,6 @@
+jest.mock('nodemailer', () => ({
+  createTransport: () => ({ sendMail: jest.fn() }),
+}));
 import { Controller, Get, NotFoundException, UseFilters } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { RequirePermission } from '../src/auth/access.decorator';
@@ -121,7 +124,6 @@ describe('Session authentication', () => {
       }
     } finally {
       await app?.close();
-      await db?.$disconnect();
     }
   });
   afterEach(() => {
@@ -151,9 +153,14 @@ describe('Session authentication', () => {
       .expect('Location', '/application');
     expect(Object.keys(save.mock.calls[0][0])).not.toContain('passwordHash');
     await a.get('/application').expect(200);
-    const done = jest.fn();
+    const done = jest.fn<
+      void,
+      Parameters<Parameters<SessionSerializer['deserializeUser']>[1]>
+    >();
     await serializer.deserializeUser(restore.mock.calls[0][0], done);
-    expect(Object.keys(done.mock.calls[0][1])).not.toContain('passwordHash');
+    const restored = done.mock.calls[0][1];
+    expect(restored).toBeTruthy();
+    expect(restored).not.toHaveProperty('passwordHash');
     await db.user.update({ where: engineer, data: { roles: ['MANAGER'] } });
     try {
       const result = await me(a)

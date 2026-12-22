@@ -227,8 +227,13 @@
 
 Предоставление доступа к Prisma Client.
 
-На момент первоначального анализа отдельный PrismaModule
-отсутствует.
+### Активный Backend после блока 11
+
+[AppModule](../src/app.module.ts) подключает AuthModule и UserModule. [AuthModule](../src/auth/auth.module.ts#L16) получает UserService из UserModule. Оба модуля импортируют [AuthorizationModule](../src/auth/authorization.module.ts) с правилами доступа. Глобальные Guards остаются в AuthModule.
+
+[UserModule](../src/user/user.module.ts#L17) подключает EmailModule и [PrismaModule](../src/prisma/prisma.module.ts). Один PrismaService на приложение освобождает клиент в [onModuleDestroy](../src/prisma/prisma.service.ts#L5). При запуске сервера включены [shutdown hooks](../src/main.ts#L17). E2E закрывают приложение, команды CLI закрывают собственные клиенты в finally.
+
+[Обработка HTTP-ошибок](../src/common/http-error.filter.ts) подключается в [configureApp](../src/main.ts#L23). Повреждённый JSON даёт 400 с сообщением Invalid JSON. При неожиданной ошибке журнал содержит метод, шаблон маршрута при наличии и статус. Для HTML сохраняются локальные фильтры доступа.
 
 ## 8. Локальная база данных · блок 06
 
@@ -296,7 +301,7 @@ PostgreSQL 17.12 установлен в профиле Windows в `%LOCALAPPDAT
 | [Организации](../src/organization/organization.controller.ts) | GET и POST /organizations, GET и PATCH /organizations/:id, POST /organizations/:id/activate и /organizations/:id/deactivate |
 | [Журнал](../src/audit/audit.controller.ts) | GET /audit |
 
-Списки принимают skip (от 0) и take (1–100), по умолчанию 0 и 25. [Локальный Pipe](../src/user/dto/create-user.dto.ts#L50) использует class-validator, нормализует Email и отклоняет лишние поля. Маршруты возвращают Cache-Control: no-store. [Правила доступа](ACCESS_CONTROL.md) проверяются в сервисах после глобальных Guards.
+Списки принимают skip (от 0) и take (1–100), по умолчанию 0 и 25. [Общий Pipe](../src/common/pipes/input.pipe.ts#L5) использует class-validator, нормализует Email и отклоняет лишние поля. Маршруты возвращают Cache-Control: no-store. [Правила доступа](ACCESS_CONTROL.md) проверяются в сервисах после глобальных Guards.
 
 ## 10. Целевая архитектура после блока 05
 

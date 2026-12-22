@@ -3,8 +3,9 @@ import { issue, deliver } from '../auth/user-token.service';
 import { ConflictException } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { createInterface } from 'node:readline/promises';
-import { serial } from '../audit/audit.service';
-import { CreateUserDto, input } from '../user/dto/create-user.dto';
+import { serial } from '../prisma/serial';
+import { CreateUserDto } from '../user/dto/create-user.dto';
+import { input } from '../common/pipes/input.pipe';
 
 export async function bootstrapAdmin(
   db: PrismaClient,

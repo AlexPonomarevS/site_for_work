@@ -1,8 +1,15 @@
+import { parseId } from '../common/pipes/id.pipe';
 import { PrismaClient } from '@prisma/client';
 import { createInterface } from 'node:readline/promises';
 import { isEmail } from 'class-validator';
-import { serial, revokeLinks } from '../audit/audit.service';
-import { available, issue, deliver, event } from '../auth/user-token.service';
+import { serial } from '../prisma/serial';
+import {
+  revokeLinks,
+  available,
+  issue,
+  deliver,
+  event,
+} from '../auth/user-token.service';
 import { checkEmail } from '../auth/account-access.service';
 import { EmailService } from '../email/email.service';
 
@@ -66,7 +73,8 @@ async function main() {
     output: process.stdout,
   });
   try {
-    const id = Number(await reader.question('ID SUPER_ADMIN: '));
+    const id = parseId(await reader.question('ID SUPER_ADMIN: '));
+    if (id === undefined) throw Error('ID');
     const email = (
       await reader.question(
         'Новый Email при утрате доступа к почте или Enter: ',

@@ -1,8 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 
 @Injectable()
-export class PrismaService {
+export class PrismaService implements OnModuleDestroy {
+  async onModuleDestroy() {
+    await this.prisma.$disconnect();
+  }
   private prisma: PrismaClient;
 
   constructor() {

@@ -13,13 +13,11 @@ import {
 import { RequirePermission } from '../auth/access.decorator';
 import type { AuthenticatedUser } from '../auth/session';
 import { OrganizationService } from './organization.service';
-import {
-  input,
-  PageDto,
-  OrganizationDto,
-  EmptyDto,
-  idPipe,
-} from '../user/dto/create-user.dto';
+import { input } from '../common/pipes/input.pipe';
+import { PageDto } from '../common/dto/page.dto';
+import { OrganizationDto } from '../organization/organization.dto';
+import { EmptyDto } from '../common/dto/empty.dto';
+import { idPipe } from '../common/pipes/id.pipe';
 
 @Controller('api/admin/organizations')
 export class OrganizationController {

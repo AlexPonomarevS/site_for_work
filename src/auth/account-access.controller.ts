@@ -11,7 +11,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { IsEmail, IsString, Length, Matches } from 'class-validator';
-import { EmptyDto, idPipe, input } from '../user/dto/create-user.dto';
+import { EmptyDto } from '../common/dto/empty.dto';
+import { idPipe } from '../common/pipes/id.pipe';
+import { input } from '../common/pipes/input.pipe';
 import { Public, RequirePermission } from './access.decorator';
 import type { AuthenticatedUser } from './session';
 import { AccountAccessService } from './account-access.service';
