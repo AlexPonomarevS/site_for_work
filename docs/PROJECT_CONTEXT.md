@@ -71,7 +71,7 @@
 
 ### 3.4. Система пользователей
 
-Вход по Email и паролю. Публичная регистрация отключена. Модель поддерживает CLIENT, DISPATCHER, ENGINEER, MANAGER, ADMIN и SUPER_ADMIN. [Матрица прав](ACCESS_CONTROL.md) определяет требования к блоку 08.
+Вход по Email и паролю. Публичная регистрация отключена. Модель поддерживает CLIENT, DISPATCHER, ENGINEER, MANAGER, ADMIN и SUPER_ADMIN. [Матрица прав](ACCESS_CONTROL.md) задаёт разрешения для глобальных Guards.
 
 ### 3.5. Тренажёр
 
@@ -258,10 +258,14 @@ PostgreSQL 17.12 установлен в профиле Windows в `%LOCALAPPDAT
 
 | Маршрут | Действующая сессия | Гость |
 |---|---|---|
-| GET /application | Страница Handlebars | 302 на /authorization |
+| GET /application и GET /sections | Страница Handlebars при APPLICATION_READ, иначе 403 | 302 на /authorization |
 | GET /api/auth/me | JSON с id, fullName, email, roles, organizationId и заголовком Cache-Control: no-store | 401 JSON |
 
-Защита пока локальная. API /applications отключено. Глобальные Guards запланированы в 08.
+### Авторизация · блок 08
+
+[AuthModule](../src/auth/auth.module.ts) подключает AuthenticationGuard и PermissionsGuard глобально. Для каждого метода контроллера указываем [режим доступа](../src/auth/access.decorator.ts). Публичные страницы и POST /auth/login используют @Public(). Вход проверяет Passport Local. Для POST /auth/logout и GET /api/auth/me требуется @Authenticated().
+
+После входа ADMIN переходит на /, остальные роли на /application. [AuthorizationService](../src/auth/authorization.service.ts) определяет доступ к разделам и видимость формы создания. API /applications отключено. Области данных предстоит применить в сервисах и Prisma в 12–13.
 
 ## 10. Целевая архитектура после блока 05
 

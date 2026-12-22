@@ -1,25 +1,50 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/main';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
-
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
+describe('Public HTML', () => {
+  let app: NestExpressApplication;
+  beforeAll(async () => {
+    const url = process.env.TEST_DATABASE_URL;
+    if (!url || new URL(url).pathname !== '/site_for_work_test')
+      throw new Error('Expected site_for_work_test');
+    process.env.DATABASE_URL = url;
+    const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-
-    app = moduleFixture.createNestApplication();
+    app = moduleRef.createNestApplication<NestExpressApplication>();
+    configureApp(app);
     await app.init();
   });
-
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
+  afterAll(async () => {
+    await app?.close();
+  });
+  it.each([
+    '/',
+    '/authorization',
+    '/servicecenter',
+    '/techsupport',
+    ...['activity', 'certificatessc', 'authorizationsc', 'gratitudes'].map(
+      (name) => '/servicecenter/' + name,
+    ),
+    ...['szi_skzi', 'mfu', 'ARM', 'PSPD', 'UPS'].map(
+      (name) => '/techsupport/' + name,
+    ),
+  ])('renders %s for guests', async (path) => {
+    await request(app.getHttpServer())
+      .get(path)
       .expect(200)
-      .expect('Hello World!');
+      .expect('Content-Type', /html/);
+  });
+  it.each(['/applications', '/trainer', '/registration'])(
+    'keeps %s disabled',
+    async (path) => {
+      await request(app.getHttpServer()).get(path).expect(404);
+    },
+  );
+  it('keeps registration disabled', async () => {
+    await request(app.getHttpServer()).post('/auth/register').expect(404);
   });
 });

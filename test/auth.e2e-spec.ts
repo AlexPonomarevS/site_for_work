@@ -1,3 +1,7 @@
+import { Controller, Get, NotFoundException, UseFilters } from '@nestjs/common';
+import { Role } from '@prisma/client';
+import { RequirePermission } from '../src/auth/access.decorator';
+import { HtmlAccessFilter } from '../src/auth/html-access.filter';
 import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -8,6 +12,29 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SessionSerializer } from '../src/auth/session.serializer';
+
+@Controller('probe')
+class Probe {
+  @Get('unmarked') unmarked() {
+    return true;
+  }
+  @RequirePermission('APPLICATION_CREATE')
+  @Get('create')
+  create() {
+    return true;
+  }
+  @RequirePermission('APPLICATION_READ')
+  @Get('missing')
+  missing() {
+    throw new NotFoundException();
+  }
+  @UseFilters(HtmlAccessFilter)
+  @RequirePermission('APPLICATION_READ')
+  @Get('page')
+  page() {
+    throw new NotFoundException();
+  }
+}
 
 describe('Session authentication', () => {
   let app: NestExpressApplication;
@@ -37,6 +64,7 @@ describe('Session authentication', () => {
     process.env.DATABASE_URL = url;
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
+      controllers: [Probe],
     }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>();
     db = app.get(PrismaService).getPrismaClient();
@@ -207,6 +235,64 @@ describe('Session authentication', () => {
     await me(b).expect(401);
     await login(a).expect(302);
     await me(a).expect(200);
+  });
+
+  it('denies guests and separates HTML from JSON', async () => {
+    const a = device();
+    await a.get('/sections').expect(302).expect('Location', '/authorization');
+    await a.get('/probe/unmarked').expect(401);
+    await a.get('/probe/create').expect(401);
+    await a
+      .post('/auth/logout')
+      .expect(302)
+      .expect('Location', '/authorization');
+    await login(a).expect(302);
+    await a.get('/probe/missing').expect(404).expect('Content-Type', /json/);
+    await a.get('/probe/page').expect(404).expect('Content-Type', /html/);
+  });
+  it.each([
+    'CLIENT',
+    'DISPATCHER',
+    'ENGINEER',
+    'MANAGER',
+    'ADMIN',
+    'SUPER_ADMIN',
+    'ENGINEER MANAGER',
+    'DISPATCHER ENGINEER',
+    'DISPATCHER MANAGER',
+    'DISPATCHER ENGINEER MANAGER',
+  ])('checks HTML and API for %s', async (label) => {
+    const roles = label.split(' ') as Role[];
+    const admin = label === 'ADMIN';
+    const create =
+      roles.includes('DISPATCHER') ||
+      label === 'CLIENT' ||
+      label === 'SUPER_ADMIN';
+    const a = device();
+    try {
+      if (label !== 'CLIENT')
+        await db.user.update({ where: engineer, data: { roles, ...revoke } });
+      await login(a, label === 'CLIENT' ? client : email)
+        .expect(302)
+        .expect('Location', admin ? '/' : '/application');
+      await me(a).expect(200);
+      const home = await a.get('/').expect(200);
+      expect(home.text.includes('href="/application"')).toBe(!admin);
+      const page = await a
+        .get('/application')
+        .expect(admin ? 403 : 200)
+        .expect('Content-Type', /html/);
+      expect(page.text.includes('id="applicationForm"')).toBe(create);
+      await a.get('/sections').expect(admin ? 403 : 200);
+      await a.get('/probe/unmarked').expect(403);
+      await a.get('/probe/create').expect(create ? 200 : 403);
+    } finally {
+      if (label !== 'CLIENT')
+        await db.user.update({
+          where: engineer,
+          data: { roles: ['ENGINEER'], ...revoke },
+        });
+    }
   });
 
   it('denies clients of inactive organizations', async () => {

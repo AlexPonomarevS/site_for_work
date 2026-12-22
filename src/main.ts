@@ -1,3 +1,5 @@
+import { AuthorizationService } from './auth/authorization.service';
+import type { AuthenticatedUser } from './auth/session';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { join } from 'path';
@@ -17,6 +19,7 @@ async function bootstrap() {
 }
 
 export function configureApp(app: NestExpressApplication) {
+  const authorization = app.get(AuthorizationService);
   app.useStaticAssets(join(__dirname, '..', 'public'));
   app.setBaseViewsDir(join(__dirname, '..', 'views'));
   app.setViewEngine('hbs');
@@ -28,6 +31,10 @@ export function configureApp(app: NestExpressApplication) {
       defaultLayout: 'main',
       layoutsDir: join(__dirname, '..', 'views/layout'),
       helpers: {
+        canReadApplications: (user?: AuthenticatedUser) =>
+          !!user && authorization.hasPermission(user, 'APPLICATION_READ'),
+        canCreateApplications: (user?: AuthenticatedUser) =>
+          !!user && authorization.hasPermission(user, 'APPLICATION_CREATE'),
         eq: (a, b) => a === b,
       },
     }),

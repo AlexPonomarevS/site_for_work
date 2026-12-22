@@ -1,3 +1,7 @@
+import { APP_GUARD } from '@nestjs/core';
+import { AuthorizationService } from './authorization.service';
+import { AuthenticationGuard } from './guards/authenticated.guard';
+import { PermissionsGuard } from './guards/permissions.guard';
 import { AuthApiController } from './auth-api.controller';
 import { forwardRef, Module } from '@nestjs/common';
 import { PassportModule } from '@nestjs/passport';
@@ -13,8 +17,15 @@ import { UserModule } from '../user/user.module';
     forwardRef(() => UserModule),
     PassportModule.register({ session: true }),
   ],
-  providers: [AuthService, LocalStrategy, SessionSerializer],
+  providers: [
+    AuthService,
+    LocalStrategy,
+    SessionSerializer,
+    AuthorizationService,
+    { provide: APP_GUARD, useClass: AuthenticationGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
+  ],
   controllers: [AuthController, AuthApiController],
-  exports: [AuthService],
+  exports: [AuthService, AuthorizationService],
 })
 export class AuthModule {}

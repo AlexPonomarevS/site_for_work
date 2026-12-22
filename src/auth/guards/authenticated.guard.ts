@@ -1,26 +1,21 @@
-﻿import {
-  ArgumentsHost,
+import {
   CanActivate,
-  Catch,
-  ExceptionFilter,
   ExecutionContext,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Request, Response } from 'express';
+import { Reflector } from '@nestjs/core';
+import { Request } from 'express';
+import { Access } from '../access.decorator';
 
 @Injectable()
-export class AuthenticatedGuard implements CanActivate {
-  canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<Request>();
-    if (!request.isAuthenticated()) throw new UnauthorizedException();
+export class AuthenticationGuard implements CanActivate {
+  constructor(private readonly reflector: Reflector) {}
+  canActivate(context: ExecutionContext) {
+    if (this.reflector.get(Access, context.getHandler())?.kind === 'public')
+      return true;
+    const req = context.switchToHttp().getRequest<Request>();
+    if (!req.isAuthenticated() || !req.user) throw new UnauthorizedException();
     return true;
-  }
-}
-
-@Catch(UnauthorizedException)
-export class LoginRedirectFilter implements ExceptionFilter {
-  catch(_error: UnauthorizedException, host: ArgumentsHost) {
-    host.switchToHttp().getResponse<Response>().redirect('/authorization');
   }
 }

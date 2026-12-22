@@ -1,4 +1,14 @@
-﻿import { Controller, Post, UseGuards, Res, Req } from '@nestjs/common';
+import { HtmlAccessFilter } from './html-access.filter';
+import { Public, Authenticated } from './access.decorator';
+import { AuthorizationService } from './authorization.service';
+import {
+  Controller,
+  Post,
+  UseFilters,
+  UseGuards,
+  Res,
+  Req,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { Response } from 'express';
 import {
@@ -10,6 +20,8 @@ import {
 
 @Controller('auth')
 export class AuthController {
+  constructor(private readonly authorization: AuthorizationService) {}
+  @Public()
   @UseGuards(AuthGuard('local'))
   @Post('login')
   async login(
@@ -21,9 +33,15 @@ export class AuthController {
     });
     // Passport regenerates the session on login.
     fixExpiry(req);
-    res.redirect('/application');
+    res.redirect(
+      this.authorization.hasPermission(req.user, 'APPLICATION_READ')
+        ? '/application'
+        : '/',
+    );
   }
 
+  @UseFilters(HtmlAccessFilter)
+  @Authenticated()
   @Post('logout')
   async logout(@Req() req: SessionRequest, @Res() res: Response) {
     await new Promise<void>((resolve, reject) => {

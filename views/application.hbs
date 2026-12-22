@@ -1,3 +1,4 @@
+{{#if (canCreateApplications user)}}
 <h1 class="app__title">Создать заявку</h1>
 <form id="applicationForm" class="create__app__form">
     <input class="create__app__form-input" type="text" id="name" placeholder="Название" required>
@@ -5,10 +6,11 @@
     <button class="create__app__form-button" type="submit">Создать</button>
 </form>
 <div id="result"></div>
+<script src="../scripts/formApplication.js"></script>
+{{/if}}
 
 <h1 class="app__title">Список заявок</h1>
 <ul class="list__app">
 </ul>
 
 <script src="../scripts/listApp.js"></script>
-<script src="../scripts/formApplication.js"></script>

@@ -1,18 +1,19 @@
-import { Controller, Get, Render, Req, UseGuards, UseFilters } from '@nestjs/common';
-import {
-  AuthenticatedGuard,
-  LoginRedirectFilter,
-} from './auth/guards/authenticated.guard';
+import { Controller, Get, Render, Req, UseFilters } from '@nestjs/common';
+import { Public, RequirePermission } from './auth/access.decorator';
+import { HtmlAccessFilter } from './auth/html-access.filter';
 import { Request } from 'express';
 
+@UseFilters(HtmlAccessFilter)
 @Controller()
 export class AppController {
+  @Public()
   @Get('/')
   @Render('home')
   getHomePage(@Req() req: Request) {
     return { title: 'Home', pageType: 'home', user: req.user };
   }
 
+  @Public()
   @Get('/servicecenter')
   @Render('servicecenter')
   getServicePage(@Req() req: Request) {
@@ -30,6 +31,7 @@ export class AppController {
   //   return { title: 'Trainer', pageType: 'trainer', user: req.user };
   // }
 
+  @Public()
   @Get('/techsupport')
   @Render('techsupport')
   getTechsupportPage(@Req() req: Request) {
@@ -40,6 +42,7 @@ export class AppController {
     };
   }
 
+  @Public()
   @Get('/authorization')
   @Render('authorization')
   getAuthorizationPage(@Req() req: Request) {
@@ -50,12 +53,14 @@ export class AppController {
     };
   }
 
+  @Public()
   @Get('/servicecenter/activity')
   @Render('activity')
   getActivityPage(@Req() req: Request) {
     return { title: 'Activity', pageType: 'activity', user: req.user };
   }
 
+  @Public()
   @Get('/servicecenter/certificatessc')
   @Render('certificatessc')
   getCertificatesSCPage(@Req() req: Request) {
@@ -66,6 +71,7 @@ export class AppController {
     };
   }
 
+  @Public()
   @Get('/servicecenter/authorizationsc')
   @Render('authorizationsc')
   getAuthorizationSCPage(@Req() req: Request) {
@@ -76,44 +82,49 @@ export class AppController {
     };
   }
 
+  @Public()
   @Get('/servicecenter/gratitudes')
   @Render('gratitudes')
   getGratitudesPage(@Req() req: Request) {
     return { title: 'Gratitudes', pageType: 'gratitudes', user: req.user };
   }
 
+  @Public()
   @Get('/techsupport/szi_skzi')
   @Render('szi_skzi')
   getSZISKZIPage(@Req() req: Request) {
     return { title: 'SZI, SKZI', pageType: 'szi_skzi', user: req.user };
   }
 
+  @Public()
   @Get('/techsupport/mfu')
   @Render('mfu')
   getMFUPage(@Req() req: Request) {
     return { title: 'MFU', pageType: 'mfu', user: req.user };
   }
 
+  @Public()
   @Get('/techsupport/ARM')
   @Render('ARM')
   getARMPage(@Req() req: Request) {
     return { title: 'ARM', pageType: 'ARM', user: req.user };
   }
 
+  @Public()
   @Get('/techsupport/PSPD')
   @Render('PSPD')
   getPSPDPage(@Req() req: Request) {
     return { title: 'PSPD', pageType: 'PSPD', user: req.user };
   }
 
+  @Public()
   @Get('/techsupport/UPS')
   @Render('UPS')
   getUPSPage(@Req() req: Request) {
     return { title: 'UPS', pageType: 'UPS', user: req.user };
   }
 
-  @UseFilters(LoginRedirectFilter)
-  @UseGuards(AuthenticatedGuard)
+  @RequirePermission('APPLICATION_READ')
   @Get('/application')
   @Render('application')
   getApplicationPage(@Req() req: Request) {
@@ -133,6 +144,7 @@ export class AppController {
   //   return { title: 'Admintrainer', pageType: 'admintrainer', user: req.user };
   // }
 
+  @RequirePermission('APPLICATION_READ')
   @Get('/sections')
   @Render('sections')
   getSectionsPage(@Req() req: Request) {
