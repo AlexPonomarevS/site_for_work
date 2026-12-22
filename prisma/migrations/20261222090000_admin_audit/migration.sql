@@ -1,0 +1,14 @@
+CREATE TYPE "AdminAction" AS ENUM ('SUPER_ADMIN_BOOTSTRAPPED', 'USER_CREATED', 'USER_UPDATED', 'USER_ACCESS_CHANGED', 'USER_BLOCKED', 'USER_UNBLOCKED', 'ORGANIZATION_CREATED', 'ORGANIZATION_UPDATED', 'ORGANIZATION_DEACTIVATED', 'ORGANIZATION_ACTIVATED');
+
+CREATE TABLE "AdminAuditLog" (
+  "id" SERIAL PRIMARY KEY,
+  "actorId" INTEGER,
+  "action" "AdminAction" NOT NULL,
+  "targetUserId" INTEGER,
+  "targetOrganizationId" INTEGER,
+  "restricted" BOOLEAN NOT NULL DEFAULT true,
+  "before" JSONB,
+  "after" JSONB,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX "AdminAuditLog_restricted_id_idx" ON "AdminAuditLog"("restricted","id");

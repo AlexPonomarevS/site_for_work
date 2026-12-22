@@ -131,3 +131,30 @@ enum Section {
   GARANTIA
   GARANTIA_IBP
 }
+
+enum AdminAction {
+  SUPER_ADMIN_BOOTSTRAPPED
+  USER_CREATED
+  USER_UPDATED
+  USER_ACCESS_CHANGED
+  USER_BLOCKED
+  USER_UNBLOCKED
+  ORGANIZATION_CREATED
+  ORGANIZATION_UPDATED
+  ORGANIZATION_DEACTIVATED
+  ORGANIZATION_ACTIVATED
+}
+
+model AdminAuditLog {
+  id                   Int         @id @default(autoincrement())
+  actorId              Int?
+  action               AdminAction
+  targetUserId         Int?
+  targetOrganizationId Int?
+  restricted           Boolean     @default(true)
+  before               Json?
+  after                Json?
+  createdAt            DateTime    @default(now())
+
+  @@index([restricted, id])
+}

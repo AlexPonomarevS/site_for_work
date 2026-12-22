@@ -213,7 +213,7 @@
 
 ### UserModule
 
-Поиск активного пользователя по Email для входа и по ID для восстановления сессии. Административное создание запланировано в 09.
+Поиск активного пользователя по Email для входа и по ID для восстановления сессии. С блока 09 [UserModule](../src/user/user.module.ts) также регистрирует сервисы и контроллеры пользователей, организаций и журнала.
 
 ### TrainerModule
 
@@ -266,6 +266,20 @@ PostgreSQL 17.12 установлен в профиле Windows в `%LOCALAPPDAT
 [AuthModule](../src/auth/auth.module.ts) подключает AuthenticationGuard и PermissionsGuard глобально. Для каждого метода контроллера указываем [режим доступа](../src/auth/access.decorator.ts). Публичные страницы и POST /auth/login используют @Public(). Вход проверяет Passport Local. Для POST /auth/logout и GET /api/auth/me требуется @Authenticated().
 
 После входа ADMIN переходит на /, остальные роли на /application. [AuthorizationService](../src/auth/authorization.service.ts) определяет доступ к разделам и видимость формы создания. API /applications отключено. Области данных предстоит применить в сервисах и Prisma в 12–13.
+
+### Администрирование · блок 09
+
+В обеих локальных базах применены init и [admin_audit](../prisma/migrations/20261222090000_admin_audit/migration.sql). [AdminAuditLog](../prisma/schema.prisma#L148) хранит тип события, идентификаторы участников, видимость и изменения. Идентификаторы не имеют внешних ключей.
+
+[Команда npm run admin:bootstrap](../src/cli/admin-bootstrap.ts) запрашивает ФИО и Email. При отсутствии пользователей и события bootstrap она создаёт первого SUPER_ADMIN в статусе PENDING и запись журнала. Повторный запуск запрещён. Отправка приглашения ожидает блока 10.
+
+| Ресурс | Методы относительно /api/admin |
+|---|---|
+| [Пользователи](../src/user/user.controller.ts) | GET и POST /users, GET и PATCH /users/:id, PATCH /users/:id/access, POST /users/:id/block и /users/:id/unblock |
+| [Организации](../src/organization/organization.controller.ts) | GET и POST /organizations, GET и PATCH /organizations/:id, POST /organizations/:id/activate и /organizations/:id/deactivate |
+| [Журнал](../src/audit/audit.controller.ts) | GET /audit |
+
+Списки принимают skip (от 0) и take (1–100), по умолчанию 0 и 25. [Локальный Pipe](../src/user/dto/create-user.dto.ts#L50) использует class-validator, нормализует Email и отклоняет лишние поля. Маршруты возвращают Cache-Control: no-store. [Правила доступа](ACCESS_CONTROL.md) проверяются в сервисах после глобальных Guards.
 
 ## 10. Целевая архитектура после блока 05
 
