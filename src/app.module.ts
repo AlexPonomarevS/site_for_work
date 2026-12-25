@@ -5,11 +5,12 @@ import { AppService } from './app.service';
 // import { TrainerModule } from './trainer/trainer.module';
 import { UserModule } from './user/user.module';
 import { AuthModule } from './auth/auth.module';
+import { ApplicationModule } from './application/application.module';
 
 @Module({
   controllers: [AppController],
   imports: [
-    // ApplicationModule stays offline until organization-scoped access is implemented.
+    ApplicationModule,
     // TrainerModule,
     UserModule,
     AuthModule,

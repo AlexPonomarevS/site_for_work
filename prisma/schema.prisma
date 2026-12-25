@@ -22,9 +22,17 @@ model User {
   // Allowed combinations and organization membership are checked in SQL.
   roles          Role[]
   sessionVersion Int           @default(0)
+  emailNotificationsEnabled Boolean @default(true)
   organizationId Int?
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   tokens         UserToken[]
+  authoredApplications Application[] @relation("ApplicationAuthor")
+  assignedApplications Application[] @relation("ApplicationAssignee")
+  archivedApplications Application[] @relation("ApplicationArchivedBy")
+  notes           Note[]
+  applicationEvents ApplicationEvent[]
+  notifications   Notification[]
+  emailDeliveryErrors EmailDeliveryError[]
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
@@ -37,6 +45,7 @@ model Organization {
   name      String
   isActive  Boolean  @default(true)
   users     User[]
+  applications Application[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -79,27 +88,114 @@ model Question {
 }
 
 model Application {
-  id          Int               @id @default(autoincrement())
-  username    String
-  name        String
-  description String
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-  status      StatusApplication @default(OPEN)
-  assignedTo  String?
-  section     Section           @default(DEFAULT)
+  id              Int                 @id @default(autoincrement())
+  organizationId  Int
+  authorId        Int
+  assigneeId      Int?
+  title           String
+  description     String
+  requesterName   String
+  requesterPhone  String
+  requesterEmail  String?
+  room            String
+  equipmentName   String?
+  inventoryNumber String?
+  serialNumber    String?
+  priority        ApplicationPriority @default(NORMAL)
+  dueDate         DateTime?
+  status          ApplicationStatus   @default(OPEN)
+  resolutionType  ResolutionType?
+  firstAssignedAt DateTime?
+  closedAt        DateTime?
+  archivedAt      DateTime?
+  lastArchivedAt  DateTime?
+  lastArchivedById Int?
+  version         Int                 @default(1)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
 
-  // Связь с заметками
-  notes Note[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  author       User         @relation("ApplicationAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  assignee     User?        @relation("ApplicationAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+  archivedBy   User?        @relation("ApplicationArchivedBy", fields: [lastArchivedById], references: [id], onDelete: Restrict)
+  notes        Note[]
+  events       ApplicationEvent[]
+  notifications Notification[]
+  emailErrors   EmailDeliveryError[]
+
+  @@index([organizationId, createdAt, id])
+  @@index([assigneeId, status, createdAt])
+  @@index([status, createdAt, id])
+  @@index([dueDate])
+  @@index([archivedAt, createdAt])
 }
 
 model Note {
-  id            Int         @id @default(autoincrement())
+  id            Int          @id @default(autoincrement())
   content       String
-  createdAt     DateTime    @default(now())
-  createdBy     String // хранится имя автора заметки
-  application   Application @relation(fields: [applicationId], references: [id])
+  visibility    NoteVisibility
+  createdAt     DateTime     @default(now())
+  authorId      Int
+  author        User         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  application   Application  @relation(fields: [applicationId], references: [id], onDelete: Restrict)
   applicationId Int
+
+  @@index([applicationId, createdAt, id])
+}
+
+model ApplicationEvent {
+  id                  Int                 @id @default(autoincrement())
+  applicationId       Int
+  actorId              Int
+  type                ApplicationEventType
+  fromStatus          ApplicationStatus?
+  toStatus            ApplicationStatus?
+  fromResolutionType  ResolutionType?
+  toResolutionType    ResolutionType?
+  previousAssigneeId  Int?
+  newAssigneeId       Int?
+  previousPriority    ApplicationPriority?
+  newPriority         ApplicationPriority?
+  previousDueDate     DateTime?
+  newDueDate          DateTime?
+  reason              String?
+  visibility          NoteVisibility @default(INTERNAL)
+  createdAt           DateTime @default(now())
+  application         Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  actor               User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId, createdAt, id])
+}
+
+model Notification {
+  id            Int @id @default(autoincrement())
+  applicationId Int
+  recipientId   Int
+  type          NotificationType
+  title         String
+  message       String
+  createdAt     DateTime @default(now())
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  recipient     User @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  emailErrors   EmailDeliveryError[]
+
+  @@index([recipientId, createdAt])
+}
+
+model EmailDeliveryError {
+  id             Int @id @default(autoincrement())
+  applicationId  Int
+  notificationId Int?
+  recipientId    Int?
+  email          String
+  errorCode      String?
+  errorMessage   String
+  createdAt      DateTime @default(now())
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  notification  Notification? @relation(fields: [notificationId], references: [id], onDelete: SetNull)
+  recipient     User? @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
 }
 
 enum Role {
@@ -111,20 +207,64 @@ enum Role {
   SUPER_ADMIN
 }
 
-enum StatusApplication {
-  WORK
-  CLOSED
+enum ApplicationStatus {
   OPEN
-  FORMALIZED_PGR_WAIT
-  FORMALIZED_POESO_GARANTIA
-  FORMALIZED_POESO_PGR
-  FORMALIZED_POESO_REPLACEMENT
-  FORMALIZED_POESO_CONSULTATION
-  FORMALIZED_POESO_VR_GARANTIA
-  FORMALIZED_POESO_VR_PGR
-  FORMALIZED_POESO_REPAIR_KSA_WITHOUT_ZIP
-  FORMALIZED_POESO_REPAIR_KSA_WITH_ZIP
-  FORMALIZED_DEV_REQUEST
+  WORK
+  PGR
+  POESO_WARRANTY
+  POESO_PGR
+  POESO_CONSULTATION
+  POESO_REPLACEMENT_FROM_OF
+  POESO_KSA_REPAIR_WITH_PARTS
+  POESO_KSA_REPAIR_WITHOUT_PARTS
+  DEVELOPER_REQUEST
+  CLOSED
+}
+
+enum ResolutionType {
+  PGR
+  POESO_WARRANTY
+  POESO_PGR
+  POESO_CONSULTATION
+  POESO_REPLACEMENT_FROM_OF
+  POESO_KSA_REPAIR_WITH_PARTS
+  POESO_KSA_REPAIR_WITHOUT_PARTS
+  DEVELOPER_REQUEST
+}
+
+enum ApplicationPriority {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+}
+enum NoteVisibility {
+  PUBLIC
+  INTERNAL
+}
+enum ApplicationEventType {
+  CREATED
+  DIAGNOSTICS_STARTED
+  DIAGNOSTICS_FINISHED
+  STATUS_CHANGED
+  RESOLUTION_CHANGED
+  ASSIGNED
+  REASSIGNED
+  UNASSIGNED
+  PRIORITY_CHANGED
+  DUE_DATE_CHANGED
+  CLOSED
+  REOPENED
+  ARCHIVED
+  UNARCHIVED
+  PUBLIC_NOTE_ADDED
+  INTERNAL_NOTE_ADDED
+}
+enum NotificationType {
+  STATUS_CHANGED
+  CLOSED
+  REOPENED
+  PUBLIC_NOTE_ADDED
 }
 
 enum Section {

@@ -19,7 +19,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "admin:recover": "ts-node src/cli/admin-recover.ts",
-    "admin:bootstrap": "ts-node src/cli/admin-bootstrap.ts"
+    "admin:bootstrap": "ts-node src/cli/admin-bootstrap.ts",
+    "backfill:applications": "ts-node scripts/backfill-applications.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

@@ -9,6 +9,7 @@ const sessionFields = {
   roles: true,
   organizationId: true,
   sessionVersion: true,
+  emailNotificationsEnabled: true,
 } as const;
 
 const activeUser = {
@@ -31,6 +32,14 @@ export class UserService {
     return this.prisma.getPrismaClient().user.findUnique({
       where: { ...activeUser, email: email.trim().toLowerCase() },
       select: { ...sessionFields, passwordHash: true },
+    });
+  }
+
+  setEmailNotifications(userId: number, enabled: boolean) {
+    return this.prisma.getPrismaClient().user.update({
+      where: { id: userId },
+      data: { emailNotificationsEnabled: enabled },
+      select: { emailNotificationsEnabled: true },
     });
   }
 }

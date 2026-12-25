@@ -3,6 +3,7 @@ import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsInt,
@@ -35,4 +36,9 @@ export class UpdateUserDto {
   @Length(1, 200)
   fullName?: string;
   @ValidateIf((_, v) => v !== undefined) @IsEmail() email?: string;
+}
+
+export class EmailNotificationsDto {
+  @IsBoolean()
+  enabled: boolean;
 }

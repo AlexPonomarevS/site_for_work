@@ -12,6 +12,7 @@ import { UserService } from './user.service';
 import { UserController } from './user.controller';
 import { AuthorizationModule } from '../auth/authorization.module';
 import { PrismaModule } from '../prisma/prisma.module';
+import { ProfileController } from './profile.controller';
 
 @Module({
   imports: [EmailModule, AuthorizationModule, PrismaModule],
@@ -20,6 +21,7 @@ import { PrismaModule } from '../prisma/prisma.module';
     UserController,
     OrganizationController,
     AuditController,
+    ProfileController,
   ],
   providers: [
     AccountAccessService,

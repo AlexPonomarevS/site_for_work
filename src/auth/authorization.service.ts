@@ -14,6 +14,7 @@ const read = {
 const create = { CLIENT: 'ORGANIZATION', DISPATCHER: 'ALL' } as const;
 const dispatch = { DISPATCHER: 'ALL' } as const;
 const work = { ENGINEER: 'ASSIGNED' } as const;
+const diagnostics = { ...dispatch, ...work } as const;
 const report = { DISPATCHER: 'ALL', MANAGER: 'ALL' } as const;
 const internal = { ...report, ...work };
 const manage = { ADMIN: 'ORDINARY' } as const;
@@ -28,11 +29,16 @@ export const permissions = {
   DISPATCH_DESK: dispatch,
   ENGINEER_DESK: work,
   APPLICATION_ACCEPT: work,
-  APPLICATION_WORK: work,
-  APPLICATION_RESULT: work,
+  APPLICATION_WORK: diagnostics,
+  APPLICATION_RESULT: diagnostics,
   APPLICATION_DISPATCH_STATUS: dispatch,
   APPLICATION_CLOSE: dispatch,
   APPLICATION_REOPEN: dispatch,
+  APPLICATION_ARCHIVE: dispatch,
+  APPLICATION_UNARCHIVE: dispatch,
+  APPLICATION_PRIORITY_EDIT: dispatch,
+  APPLICATION_DUE_DATE_EDIT: dispatch,
+  APPLICATION_ASSIGNEE_EDIT: dispatch,
   HISTORY_INTERNAL_READ: internal,
   NOTE_PUBLIC_READ: read,
   NOTE_PUBLIC_ADD: { ...create, ...work },

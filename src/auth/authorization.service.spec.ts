@@ -20,7 +20,7 @@ const expected: Record<Role, string> = {
     shared,
     internal,
     reporting,
-    'APPLICATION_CREATE APPLICATION_EDIT APPLICATION_CLASSIFY APPLICATION_ASSIGN DISPATCH_DESK APPLICATION_DISPATCH_STATUS APPLICATION_CLOSE APPLICATION_REOPEN NOTE_PUBLIC_ADD',
+    'APPLICATION_CREATE APPLICATION_EDIT APPLICATION_CLASSIFY APPLICATION_ASSIGN DISPATCH_DESK APPLICATION_DISPATCH_STATUS APPLICATION_CLOSE APPLICATION_REOPEN APPLICATION_ARCHIVE APPLICATION_UNARCHIVE APPLICATION_PRIORITY_EDIT APPLICATION_DUE_DATE_EDIT APPLICATION_ASSIGNEE_EDIT APPLICATION_WORK APPLICATION_RESULT NOTE_PUBLIC_ADD',
   ].join(' '),
   ENGINEER: [
     shared,
@@ -72,10 +72,9 @@ it('combines only roles granting the requested action', () => {
     expect(service.getAccessScope(user, 'APPLICATION_READ')).toEqual({
       kind: 'ALL',
     });
-    expect(service.getAccessScope(user, 'APPLICATION_WORK')).toEqual({
-      kind: 'ASSIGNED',
-      engineerId: 15,
-    });
+    expect(service.getAccessScope(user, 'APPLICATION_WORK')).toEqual(
+      role === 'DISPATCHER' ? { kind: 'ALL' } : { kind: 'ASSIGNED', engineerId: 15 },
+    );
     expect(service.hasPermission(user, 'APPLICATION_CLOSE')).toBe(
       role === 'DISPATCHER',
     );

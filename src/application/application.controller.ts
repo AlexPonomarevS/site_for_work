@@ -1,231 +1,27 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Param,
-  Post,
-  Put,
-  Render,
-  Req,
-  Res,
-  UnauthorizedException,
-} from '@nestjs/common';
+﻿import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { RequirePermission } from '../auth/access.decorator';
+import type { AuthenticatedUser } from '../auth/session';
+import { idPipe } from '../common/pipes/id.pipe';
+import { input } from '../common/pipes/input.pipe';
 import { ApplicationService } from './application.service';
-import { Response } from 'express';
-import * as Excel from 'exceljs';
-import { EmailService } from '../email/email.service';
+import { ApplicationQueryDto, ChangeAssigneeDto, ChangeDueDateDto, ChangePriorityDto, CreateApplicationDto, CreateNoteDto, FinishDiagnosticsDto, UpdateApplicationDetailsDto, VersionDto } from './dto/application.dto';
 
-@Controller('applications')
+@Controller('api/applications')
 export class ApplicationController {
-  constructor(
-    private readonly applicationService: ApplicationService,
-    private readonly emailService: EmailService,
-  ) {}
-
-  @Post('create-application')
-  async createApplication(
-    @Body() body: { name: string; description: string },
-    @Req() req: Request,
-  ) {
-    const clientName = (req as any).user?.name || 'Неизвестный пользователь';
-    return this.applicationService.createApplication(
-      body.name,
-      body.description,
-      clientName,
-    );
-  }
-
-  @Get()
-  async getAllApplications(@Req() req: Request) {
-    const user = (req as any).user;
-    if (user && user.role === 'ADMIN') {
-      return this.applicationService.getAllApplications();
-    } else if (user) {
-      return this.applicationService.getMyApplications(user.name);
-    } else {
-      // Если пользователь не авторизован (например, guard не применён), можно вернуть пустой массив или ошибку
-      return [];
-    }
-  }
-
-  @Delete('delete/:applicationId')
-  async deleteReview(@Param('applicationId') applicationId: number) {
-    return this.applicationService.deleteApplication(+applicationId);
-  }
-
-  @Get('export-to-excel/:applicationId')
-  async exportApplicationToExcel(
-    @Param('applicationId') applicationId: string,
-    @Res() res: Response,
-  ) {
-    const application =
-      await this.applicationService.getApplicationById(applicationId);
-
-    const workbook = new Excel.Workbook();
-    const worksheet = workbook.addWorksheet('Application Details');
-
-    worksheet.mergeCells('A1:I1');
-    worksheet.getCell('A1').value = 'Заголовок';
-    worksheet.getCell('A1').alignment = { horizontal: 'center' };
-
-    worksheet.addRow([]);
-
-    worksheet.addRow(['Номер заявки:', applicationId]);
-    worksheet.addRow(['Дата заявки', application!.createdAt]);
-
-    worksheet.addRow(['Заводской номер КСА:', 'Пример']);
-
-    worksheet.addRow(['ФИО и должность составителя заявки:', 'Пример']);
-
-    worksheet.addRow([]);
-
-    worksheet.mergeCells('A8:I8');
-    worksheet.getCell('A8').value = 'Перечень неисправных учетных единиц:';
-
-    worksheet.addRow([]);
-
-    const tableData = [
-      [
-        'Значение 1',
-        'Значение 2',
-        'Значение 3',
-        'Значение 4',
-        'Значение 5',
-        'Значение 6',
-        'Значение 7',
-        'Значение 8',
-        application!.createdAt,
-      ],
-    ];
-    worksheet.addTable({
-      name: 'Table',
-      ref: 'A9',
-      headerRow: true,
-      totalsRow: false,
-      columns: [
-        { name: '№ п/п' },
-        { name: 'Тип' },
-        { name: 'Название' },
-        { name: 'Инвентарный номер' },
-        { name: 'Серийный номер' },
-        { name: 'Кол-во' },
-        { name: 'Местоположение(Заводской номер КСА)' },
-        { name: 'Описание неисправности' },
-        { name: 'Дата и время возникновения неисправности' },
-      ],
-      rows: tableData,
-    });
-    worksheet.addRow([]);
-
-    worksheet.addRow(['Должность']);
-    worksheet.getCell('E12').border = {
-      bottom: { style: 'thin' },
-    };
-    worksheet.getCell('D12').value = 'Подпись: ';
-
-    const buffer = await workbook.xlsx.writeBuffer();
-    res.set(
-      'Content-Disposition',
-      `attachment; filename=application_${applicationId}.xlsx`,
-    );
-    res.type(
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
-    res.send(buffer);
-  }
-
-  // Новый маршрут: детальная страница заявки с заметками
-  @Get(':applicationId')
-  @Render('application-detail')
-  async getApplicationDetail(
-    @Param('applicationId') applicationId: string,
-    @Req() req: Request,
-  ) {
-    const application =
-      await this.applicationService.getApplicationById(applicationId);
-    if (!application) {
-      // Можно отобразить страницу с ошибкой или перенаправить пользователя
-      return { error: 'Заявка не найдена' };
-    }
-    const isAdmin = (req as any).user?.role === 'ADMIN';
-    return {
-      title: 'Детали заявки',
-      application,
-      user: (req as any).user, // Передаём данные авторизованного пользователя
-      isAdmin,
-    };
-  }
-
-  // Новый маршрут: создание заметки для заявки
-  @Post(':applicationId/notes')
-  async createNote(
-    @Param('applicationId') applicationId: string,
-    @Body() body: { content: string },
-    @Req() req: Request,
-  ) {
-    const createdBy = (req as any).user?.name || 'Неизвестный пользователь';
-    return this.applicationService.createNote(
-      +applicationId,
-      body.content,
-      createdBy,
-    );
-  }
-
-  @Put(':applicationId/status')
-  async updateStatus(
-    @Param('applicationId') applicationId: string,
-    @Body() body: { status: string },
-    @Req() req: Request,
-    @Res() res: Response,
-  ) {
-    const user = (req as any).user;
-    if (!user || user.role !== 'ADMIN') {
-      throw new UnauthorizedException('Нет доступа для изменения статуса');
-    }
-    try {
-      const updated = await this.applicationService.updateStatus(
-        parseInt(applicationId),
-        body.status,
-      );
-      // Отправляем уведомление владельцу заявки
-      // Предполагается, что у владельца заявки email можно получить (например, если он хранится в req.user.email)
-      if (updated && user.email) {
-        await this.emailService.sendApplicationUpdateNotification(
-          user.email,
-          { id: updated.id, name: updated.name, status: updated.status },
-          'status',
-        );
-      }
-      return res.status(200).json(updated);
-    } catch (error) {
-      return res
-        .status(500)
-        .json({ error: 'Не удалось обновить статус заявки' });
-    }
-  }
-
-  @Put(':applicationId/section')
-  async updateSection(
-    @Param('applicationId') applicationId: string,
-    @Body() body: { section: string },
-    @Req() req: Request,
-    @Res() res: Response,
-  ) {
-    const user = (req as any).user;
-    if (!user || user.role !== 'ADMIN') {
-      throw new UnauthorizedException('Нет доступа для изменения статуса');
-    }
-    try {
-      const updated = await this.applicationService.updateSection(
-        parseInt(applicationId),
-        body.section,
-      );
-      return res.status(200).json(updated);
-    } catch (error) {
-      return res
-        .status(500)
-        .json({ error: 'Не удалось обновить статус заявки' });
-    }
-  }
+  constructor(private readonly service: ApplicationService) {}
+  @Get() @RequirePermission('APPLICATION_READ') list(@Req() req: { user: AuthenticatedUser }, @Query(input(ApplicationQueryDto)) query: ApplicationQueryDto) { return this.service.list(req.user, query); }
+  @Get(':id') @RequirePermission('APPLICATION_READ') get(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number) { return this.service.get(id, req.user); }
+  @Post() @RequirePermission('APPLICATION_CREATE') create(@Req() req: { user: AuthenticatedUser }, @Body(input(CreateApplicationDto)) dto: CreateApplicationDto) { return this.service.create(req.user, dto); }
+  @Patch(':id/details') @RequirePermission('APPLICATION_EDIT') details(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(UpdateApplicationDetailsDto)) dto: UpdateApplicationDetailsDto) { return this.service.updateDetails(id, req.user, dto); }
+  @Patch(':id/priority') @RequirePermission('APPLICATION_PRIORITY_EDIT') priority(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(ChangePriorityDto)) dto: ChangePriorityDto) { return this.service.setPriority(id, req.user, dto); }
+  @Patch(':id/due-date') @RequirePermission('APPLICATION_DUE_DATE_EDIT') dueDate(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(ChangeDueDateDto)) dto: ChangeDueDateDto) { return this.service.setDueDate(id, req.user, dto); }
+  @Patch(':id/assignee') @RequirePermission('APPLICATION_ASSIGNEE_EDIT') assignee(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(ChangeAssigneeDto)) dto: ChangeAssigneeDto) { return this.service.assign(id, req.user, dto); }
+  @Post(':id/start-diagnostics') @HttpCode(200) @RequirePermission('APPLICATION_WORK') start(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(VersionDto)) dto: VersionDto) { return this.service.startDiagnostics(id, req.user, dto); }
+  @Post(':id/finish-diagnostics') @HttpCode(200) @RequirePermission('APPLICATION_WORK') finish(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(FinishDiagnosticsDto)) dto: FinishDiagnosticsDto) { return this.service.finishDiagnostics(id, req.user, dto); }
+  @Post(':id/close') @HttpCode(200) @RequirePermission('APPLICATION_CLOSE') close(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(VersionDto)) dto: VersionDto) { return this.service.close(id, req.user, dto); }
+  @Post(':id/reopen') @HttpCode(200) @RequirePermission('APPLICATION_REOPEN') reopen(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(VersionDto)) dto: VersionDto) { return this.service.reopen(id, req.user, dto); }
+  @Post(':id/archive') @HttpCode(200) @RequirePermission('APPLICATION_ARCHIVE') archive(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(VersionDto)) dto: VersionDto) { return this.service.archive(id, req.user, dto); }
+  @Post(':id/unarchive') @HttpCode(200) @RequirePermission('APPLICATION_UNARCHIVE') unarchive(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(VersionDto)) dto: VersionDto) { return this.service.unarchive(id, req.user, dto); }
+  @Post(':id/notes') @RequirePermission('NOTE_PUBLIC_ADD') note(@Req() req: { user: AuthenticatedUser }, @Param('id', idPipe) id: number, @Body(input(CreateNoteDto)) dto: CreateNoteDto) { return this.service.addNote(id, req.user, dto); }
 }
+

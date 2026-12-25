@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 import { ApplicationController } from './application.controller';
 import { ApplicationService } from './application.service';
-import { PrismaService } from '../prisma/prisma.service';
 import { EmailModule } from '../email/email.module';
+import { AuthorizationModule } from '../auth/authorization.module';
+import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
-  imports: [EmailModule],
+  imports: [EmailModule, AuthorizationModule, PrismaModule],
   controllers: [ApplicationController],
-  providers: [ApplicationService, PrismaService],
+  providers: [ApplicationService],
 })
 export class ApplicationModule {}
